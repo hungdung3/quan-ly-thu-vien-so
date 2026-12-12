@@ -24,6 +24,19 @@ export default function Documents({ user, onLogout }) {
 
   useEffect(() => { load(); }, []);
 
+  async function search(e) {
+    e.preventDefault();
+    const q = new FormData(e.target).get('q');
+    setMessage('Đang tìm...');
+    try {
+      const found = await (await call(`/search?q=${encodeURIComponent(q)}`)).json();
+      setDocs(found);
+      setMessage(`Tìm thấy ${found.length} tài liệu.`);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
   async function upload(e) {
     e.preventDefault();
     const form = e.target;
@@ -78,6 +91,13 @@ export default function Documents({ user, onLogout }) {
           <button>Tải lên</button>
         </form>
       )}
+      <form className="upload" onSubmit={search}>
+        <input name="q" placeholder="Mô tả nội dung bạn cần tìm..." required />
+        <button>Tìm kiếm</button>
+        <button type="reset" className="link" onClick={() => { setMessage(''); load(); }}>
+          Xem tất cả
+        </button>
+      </form>
       {message && <p>{message}</p>}
 
       <ul>

@@ -22,6 +22,8 @@ const upload = multer({
   },
 });
 
+const AI = 'http://127.0.0.1:8000';
+
 const staff = requireRole('librarian', 'admin');
 
 function documentRouter(pool) {
@@ -39,15 +41,36 @@ function documentRouter(pool) {
     return r.rows[0].id;
   }
 
+  const LIST_SQL = `SELECT d.id, d.title, d.description, d.original_name, d.created_at,
+           a.name AS author, c.name AS category
+    FROM documents d
+    LEFT JOIN authors a ON a.id = d.author_id
+    LEFT JOIN categories c ON c.id = d.category_id`;
+
   router.get('/', async (req, res) => {
+    const r = await pool.query(`${LIST_SQL} ORDER BY d.created_at DESC`);
+    res.json(r.rows);
+  });
+
+  router.get('/search', async (req, res) => {
+    const query = String(req.query.q || '').trim();
+    if (!query) return res.json([]);
+    let ids;
+    try {
+      const ai = await fetch(`${AI}/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query }),
+      });
+      if (!ai.ok) throw new Error('AI ' + ai.status);
+      ({ ids } = await ai.json());
+    } catch (e) {
+      console.error(e);
+      return res.status(502).json({ error: 'Dịch vụ AI chưa chạy hoặc bị lỗi' });
+    }
+    // Giữ đúng thứ tự xếp hạng do AI trả về
     const r = await pool.query(
-      `SELECT d.id, d.title, d.description, d.original_name, d.created_at,
-              a.name AS author, c.name AS category
-       FROM documents d
-       LEFT JOIN authors a ON a.id = d.author_id
-       LEFT JOIN categories c ON c.id = d.category_id
-       ORDER BY d.created_at DESC`
-    );
+      `${LIST_SQL} WHERE d.id = ANY($1::int[]) ORDER BY array_position($1::int[], d.id)`, [ids]);
     res.json(r.rows);
   });
 
@@ -67,6 +90,10 @@ function documentRouter(pool) {
         [title, description || null, await getId('authors', author),
          await getId('categories', category), req.file.filename, originalName, req.user.id]
       );
+      // Lập chỉ mục chạy nền, lỗi AI không làm hỏng việc tải lên
+      fetch(`${AI}/index/${r.rows[0].id}`, { method: 'POST' })
+        .then((ai) => ai.ok || console.error('Lập chỉ mục lỗi:', ai.status))
+        .catch((e) => console.error('Không gọi được AI:', e.message));
       res.status(201).json(r.rows[0]);
     } catch (e) {
       fs.rmSync(req.file.path, { force: true });

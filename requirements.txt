@@ -1,0 +1,7 @@
+streamlit>=1.35
+scikit-learn
+pandas
+pypdf
+python-docx
+# Tùy chọn, tìm kiếm ngữ nghĩa bằng embedding (tải nặng):
+# sentence-transformers

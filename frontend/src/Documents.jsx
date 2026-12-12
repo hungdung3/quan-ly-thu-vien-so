@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+
+const API = 'http://localhost:5000/api/documents';
+
+export default function Documents({ user, onLogout }) {
+  const [docs, setDocs] = useState([]);
+  const [pdf, setPdf] = useState(null);
+  const [message, setMessage] = useState('');
+  const isStaff = user.role === 'librarian' || user.role === 'admin';
+
+  // Gọi API kèm token, hết hạn thì đăng xuất
+  async function call(path = '', options = {}) {
+    const res = await fetch(API + path, {
+      ...options,
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    });
+    if (res.status === 401) onLogout();
+    if (!res.ok) throw new Error((await res.json()).error);
+    return res;
+  }
+
+  const load = () =>
+    call().then((r) => r.json()).then(setDocs).catch((e) => setMessage(e.message));
+
+  useEffect(() => { load(); }, []);
+
+  async function upload(e) {
+    e.preventDefault();
+    const form = e.target;
+    try {
+      await call('', { method: 'POST', body: new FormData(form) });
+      form.reset();
+      setMessage('Đã tải lên.');
+      load();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
+  async function open(doc) {
+    try {
+      const url = URL.createObjectURL(await (await call(`/${doc.id}/file`)).blob());
+      if (doc.original_name.toLowerCase().endsWith('.pdf')) {
+        setPdf({ url, title: doc.title });
+      } else {
+        // DOCX không xem trực tiếp được nên tải về
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = doc.original_name;
+        a.click();
+      }
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
+  async function remove(doc) {
+    if (!window.confirm(`Xóa "${doc.title}"?`)) return;
+    try {
+      await call(`/${doc.id}`, { method: 'DELETE' });
+      load();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
+  return (
+    <div className="card wide">
+      <h1>Thư viện số</h1>
+      <p>Xin chào <b>{user.full_name}</b> <button onClick={onLogout}>Đăng xuất</button></p>
+
+      {isStaff && (
+        <form className="upload" onSubmit={upload}>
+          <input name="title" placeholder="Tên tài liệu" required />
+          <input name="author" placeholder="Tác giả" />
+          <input name="category" placeholder="Chủ đề" />
+          <input name="file" type="file" accept=".pdf,.docx" required />
+          <button>Tải lên</button>
+        </form>
+      )}
+      {message && <p>{message}</p>}
+
+      <ul>
+        {docs.map((d) => (
+          <li key={d.id}>
+            <span><b>{d.title}</b><br />{d.author || 'Chưa rõ tác giả'} · {d.category || 'Chưa phân loại'}</span>
+            <button onClick={() => open(d)}>Đọc</button>
+            {isStaff && <button className="danger" onClick={() => remove(d)}>Xóa</button>}
+          </li>
+        ))}
+      </ul>
+
+      {pdf && (
+        <>
+          <p><b>{pdf.title}</b> <button onClick={() => setPdf(null)}>Đóng</button></p>
+          <iframe src={pdf.url} title={pdf.title} />
+        </>
+      )}
+    </div>
+  );
+}

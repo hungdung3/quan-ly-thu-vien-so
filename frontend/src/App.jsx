@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import Documents from './Documents.jsx';
 
 const API = 'http://localhost:5000/api/auth';
-const ROLES = { reader: 'Bạn đọc', librarian: 'Thủ thư', admin: 'Quản trị viên' };
 const EMPTY = { full_name: '', email: '', password: '', major: '' };
 
 export default function App() {
@@ -41,16 +41,7 @@ export default function App() {
     setUser(null);
   }
 
-  if (user) {
-    return (
-      <div className="card">
-        <h1>Thư viện số</h1>
-        <p>Xin chào <b>{user.full_name}</b></p>
-        <p>Vai trò: {ROLES[user.role]}</p>
-        <button onClick={logout}>Đăng xuất</button>
-      </div>
-    );
-  }
+  if (user) return <Documents user={user} onLogout={logout} />;
 
   return (
     <form className="card" onSubmit={submit}>

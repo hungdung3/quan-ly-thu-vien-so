@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
 const { authRouter, requireAuth, requireRole } = require('./auth');
+const { documentRouter } = require('./documents');
 
 const app = express();
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -19,6 +20,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api/auth', authRouter(pool));
+app.use('/api/documents', documentRouter(pool));
 
 app.get('/api/me', requireAuth, (req, res) => res.json(req.user));
 app.get('/api/admin', requireAuth, requireRole('admin'), (req, res) =>

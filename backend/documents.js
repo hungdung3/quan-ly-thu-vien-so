@@ -41,7 +41,7 @@ function documentRouter(pool) {
     return r.rows[0].id;
   }
 
-  const LIST_SQL = `SELECT d.id, d.title, d.description, d.original_name, d.created_at,
+  const LIST_SQL = `SELECT d.id, d.title, d.description, d.keywords, d.original_name, d.created_at,
            a.name AS author, c.name AS category
     FROM documents d
     LEFT JOIN authors a ON a.id = d.author_id
@@ -99,6 +99,28 @@ function documentRouter(pool) {
       fs.rmSync(req.file.path, { force: true });
       throw e;
     }
+  });
+
+  router.post('/:id/analyze', staff, async (req, res) => {
+    try {
+      const ai = await fetch(`${AI}/analyze/${Number(req.params.id) || 0}`, { method: 'POST' });
+      if (!ai.ok) throw new Error('AI ' + ai.status);
+      res.json(await ai.json());
+    } catch (e) {
+      console.error(e);
+      res.status(502).json({ error: 'Dịch vụ AI chưa chạy hoặc bị lỗi' });
+    }
+  });
+
+  // Thủ thư xác nhận đề xuất
+  router.put('/:id/analysis', staff, async (req, res) => {
+    const { category, keywords, summary } = req.body || {};
+    const r = await pool.query(
+      `UPDATE documents SET category_id = COALESCE($1, category_id), keywords = $2, description = $3
+       WHERE id = $4 RETURNING id`,
+      [await getId('categories', category), keywords || null, summary || null,
+       Number(req.params.id) || 0]);
+    r.rows[0] ? res.json(r.rows[0]) : res.status(404).json({ error: 'Không tìm thấy' });
   });
 
   router.put('/:id', staff, async (req, res) => {

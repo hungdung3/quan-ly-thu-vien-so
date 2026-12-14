@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Analysis from './Analysis.jsx';
 
 const API = 'http://localhost:5000/api/documents';
 
@@ -6,13 +7,14 @@ export default function Documents({ user, onLogout }) {
   const [docs, setDocs] = useState([]);
   const [pdf, setPdf] = useState(null);
   const [message, setMessage] = useState('');
+  const [suggestion, setSuggestion] = useState(null);
   const isStaff = user.role === 'librarian' || user.role === 'admin';
 
   // Gọi API kèm token, hết hạn thì đăng xuất
   async function call(path = '', options = {}) {
     const res = await fetch(API + path, {
       ...options,
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      headers: { ...options.headers, Authorization: `Bearer ${localStorage.getItem('token')}` },
     });
     if (res.status === 401) onLogout();
     if (!res.ok) throw new Error((await res.json()).error);
@@ -67,6 +69,32 @@ export default function Documents({ user, onLogout }) {
     }
   }
 
+  async function analyze(doc) {
+    setMessage('AI đang phân tích...');
+    try {
+      const data = await (await call(`/${doc.id}/analyze`, { method: 'POST' })).json();
+      setSuggestion({ ...data, id: doc.id, title: doc.title });
+      setMessage('');
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
+  async function save(form) {
+    try {
+      await call(`/${form.id}/analysis`, {
+        method: 'PUT',
+        body: JSON.stringify(form),
+        headers: { 'Content-Type': 'application/json' },
+      });
+      setSuggestion(null);
+      setMessage('Đã lưu.');
+      load();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
   async function remove(doc) {
     if (!window.confirm(`Xóa "${doc.title}"?`)) return;
     try {
@@ -100,11 +128,20 @@ export default function Documents({ user, onLogout }) {
       </form>
       {message && <p>{message}</p>}
 
+      {suggestion && (
+        <Analysis key={suggestion.id} data={suggestion} onSave={save}
+          onCancel={() => setSuggestion(null)} />
+      )}
+
       <ul>
         {docs.map((d) => (
           <li key={d.id}>
-            <span><b>{d.title}</b><br />{d.author || 'Chưa rõ tác giả'} · {d.category || 'Chưa phân loại'}</span>
+            <span><b>{d.title}</b><br />{d.author || 'Chưa rõ tác giả'} · {d.category || 'Chưa phân loại'}
+              {d.keywords && <><br /><small>Từ khóa: {d.keywords}</small></>}
+              {d.description && <><br /><small>{d.description}</small></>}
+            </span>
             <button onClick={() => open(d)}>Đọc</button>
+            {isStaff && <button onClick={() => analyze(d)}>Phân tích AI</button>}
             {isStaff && <button className="danger" onClick={() => remove(d)}>Xóa</button>}
           </li>
         ))}

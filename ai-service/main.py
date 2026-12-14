@@ -4,11 +4,13 @@ from pathlib import Path
 import psycopg
 from docx import Document
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pgvector.psycopg import register_vector
 from pydantic import BaseModel
 from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
+
+from analyze import analyze
 
 load_dotenv()
 UPLOAD_DIR = Path(__file__).parent.parent / "backend" / "uploads"
@@ -67,6 +69,15 @@ def health():
 def index_one(document_id: int):
     with connect() as conn:
         return {"chunks": index_document(conn, document_id)}
+
+
+@app.post("/analyze/{document_id}")
+def analyze_one(document_id: int):
+    with connect() as conn:
+        row = conn.execute("SELECT file_name FROM documents WHERE id = %s", (document_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Không tìm thấy tài liệu")
+    return analyze(model, extract_text(UPLOAD_DIR / row[0]))
 
 
 @app.post("/reindex")

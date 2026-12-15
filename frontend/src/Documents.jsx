@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import Analysis from './Analysis.jsx';
+import Recommend from './Recommend.jsx';
+import Loans from './Loans.jsx';
 
 const API = 'http://localhost:5000/api/documents';
 
@@ -8,6 +10,8 @@ export default function Documents({ user, onLogout }) {
   const [pdf, setPdf] = useState(null);
   const [message, setMessage] = useState('');
   const [suggestion, setSuggestion] = useState(null);
+  const [opened, setOpened] = useState(null);
+  const [loanVersion, setLoanVersion] = useState(0);
   const isStaff = user.role === 'librarian' || user.role === 'admin';
 
   // Gọi API kèm token, hết hạn thì đăng xuất
@@ -55,6 +59,7 @@ export default function Documents({ user, onLogout }) {
   async function open(doc) {
     try {
       const url = URL.createObjectURL(await (await call(`/${doc.id}/file`)).blob());
+      setOpened({ id: doc.id, title: doc.title });
       if (doc.original_name.toLowerCase().endsWith('.pdf')) {
         setPdf({ url, title: doc.title });
       } else {
@@ -93,6 +98,16 @@ export default function Documents({ user, onLogout }) {
     } catch (err) {
       setMessage(err.message);
     }
+  }
+
+  async function borrow(doc) {
+    const res = await fetch(`http://localhost:5000/api/loans/${doc.id}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    });
+    const data = await res.json();
+    setMessage(res.ok ? `Đã mượn, hạn trả ${new Date(data.due_at).toLocaleDateString('vi-VN')}` : data.error);
+    setLoanVersion((v) => v + 1);
   }
 
   async function remove(doc) {
@@ -141,11 +156,16 @@ export default function Documents({ user, onLogout }) {
               {d.description && <><br /><small>{d.description}</small></>}
             </span>
             <button onClick={() => open(d)}>Đọc</button>
+            <button onClick={() => borrow(d)}>Mượn</button>
             {isStaff && <button onClick={() => analyze(d)}>Phân tích AI</button>}
             {isStaff && <button className="danger" onClick={() => remove(d)}>Xóa</button>}
           </li>
         ))}
       </ul>
+
+      <Recommend opened={opened} onOpen={open} />
+
+      <Loans key={loanVersion} user={user} />
 
       {pdf && (
         <>

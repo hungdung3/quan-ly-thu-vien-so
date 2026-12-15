@@ -68,6 +68,8 @@ function documentRouter(pool) {
       console.error(e);
       return res.status(502).json({ error: 'Dịch vụ AI chưa chạy hoặc bị lỗi' });
     }
+    await pool.query(`INSERT INTO history (user_id, action, query) VALUES ($1, 'search', $2)`,
+      [req.user.id, query]);
     // Giữ đúng thứ tự xếp hạng do AI trả về
     const r = await pool.query(
       `${LIST_SQL} WHERE d.id = ANY($1::int[]) ORDER BY array_position($1::int[], d.id)`, [ids]);
@@ -147,6 +149,8 @@ function documentRouter(pool) {
     const r = await pool.query('SELECT file_name, original_name FROM documents WHERE id = $1',
       [Number(req.params.id) || 0]);
     if (!r.rows[0]) return res.status(404).json({ error: 'Không tìm thấy' });
+    await pool.query(`INSERT INTO history (user_id, document_id, action) VALUES ($1, $2, 'view')`,
+      [req.user.id, Number(req.params.id)]);
     res.download(path.join(UPLOAD_DIR, r.rows[0].file_name), r.rows[0].original_name);
   });
 

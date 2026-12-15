@@ -11,6 +11,7 @@ from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 
 from analyze import analyze
+from recommend import for_you, similar
 
 load_dotenv()
 UPLOAD_DIR = Path(__file__).parent.parent / "backend" / "uploads"
@@ -78,6 +79,18 @@ def analyze_one(document_id: int):
     if not row:
         raise HTTPException(404, "Không tìm thấy tài liệu")
     return analyze(model, extract_text(UPLOAD_DIR / row[0]))
+
+
+@app.get("/recommend/{user_id}")
+def recommend(user_id: int):
+    with connect() as conn:
+        return {"ids": for_you(conn, model, user_id)}
+
+
+@app.get("/similar/{document_id}")
+def similar_docs(document_id: int):
+    with connect() as conn:
+        return {"ids": similar(conn, document_id)}
 
 
 @app.post("/reindex")

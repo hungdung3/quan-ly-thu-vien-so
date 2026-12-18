@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Analysis from './Analysis.jsx';
 import Recommend from './Recommend.jsx';
 import Loans from './Loans.jsx';
+import Admin from './Admin.jsx';
 
 const API = 'http://localhost:5000/api/documents';
 
@@ -12,6 +13,7 @@ export default function Documents({ user, onLogout }) {
   const [suggestion, setSuggestion] = useState(null);
   const [opened, setOpened] = useState(null);
   const [loanVersion, setLoanVersion] = useState(0);
+  const [page, setPage] = useState('library');
   const isStaff = user.role === 'librarian' || user.role === 'admin';
 
   // Gọi API kèm token, hết hạn thì đăng xuất
@@ -120,10 +122,13 @@ export default function Documents({ user, onLogout }) {
     }
   }
 
+  if (page === 'admin') return <Admin user={user} onBack={() => setPage('library')} />;
+
   return (
     <div className="card wide">
       <h1>Thư viện số</h1>
-      <p>Xin chào <b>{user.full_name}</b> <button onClick={onLogout}>Đăng xuất</button></p>
+      <p>Xin chào <b>{user.full_name}</b> <button onClick={onLogout}>Đăng xuất</button>
+        {user.role === 'admin' && <button onClick={() => setPage('admin')}>Quản trị</button>}</p>
 
       {isStaff && (
         <form className="upload" onSubmit={upload}>
